@@ -61,6 +61,31 @@ Deploying to a public staging host? See [docs/DEPLOY.md](docs/DEPLOY.md).
   (async `httpx`) → nutrition lookup → calorie range, end to end across the compose stack.
 - **CI gate live**: branch protection with required lint + type + test + Docker
   builds; every change lands via PR.
+- **Model quality gate**: a CI job blocks any candidate model that regresses
+  production (see below).
+
+## Model quality gate (MLOps)
+
+A GitHub Actions job ([`.github/workflows/model-gate.yml`](.github/workflows/model-gate.yml))
+enforces the SRS promotion rules on the frozen test set — a candidate is blocked unless it
+**does not regress production Top-1** and clears the **Top-5 ≥ 92%** floor (ML-4). For detector
+candidates (those reporting `test_map50`), the detector **mAP@50 must not drop > 1 pt** (ML-5);
+classifier candidates carry no detector metric and are gated on ML-4 alone. It compares the
+metrics each trainer writes, so it runs in CI with no GPU or dataset.
+
+```bash
+# gate every candidate in ml/metrics/ against production (baseline_v1.json)
+python ml/quality_gate.py
+
+# prove it blocks a worse model / passes a better one (demo fixtures):
+python ml/quality_gate.py --candidate ml/metrics/examples/regressed_v1.json   # exit 1, BLOCKED
+python ml/quality_gate.py --candidate ml/metrics/examples/promoted_v1.json     # exit 0, PASS
+```
+
+Trigger it on a specific candidate from the Actions tab (**Run workflow → candidate**) to get a
+blocked/passed pipeline run.
+
+<!-- TODO: screenshot of a blocked vs passed model-quality-gate run -->
 
 ## Why
 

@@ -1,0 +1,9 @@
+{
+  "model": "DEMO: better candidate (proves the gate PASSES)",
+  "dataset_version": 1,
+  "seed": 42,
+  "test_top1": 0.8900,
+  "test_top5": 0.9800,
+  "val_top1_best": 0.9000,
+  "note": "Top-1 0.89 >= production 0.86 and Top-5 0.98 >= 0.92 -> promotable. Gate it via workflow_dispatch candidate=ml/metrics/examples/promoted_v1.json."
+}
