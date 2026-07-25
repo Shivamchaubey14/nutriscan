@@ -100,6 +100,16 @@ def test_predict_rejects_bad_image(client: TestClient) -> None:
     assert resp.status_code == 400
 
 
+def test_metrics_endpoint_exposes_predict_signals(client: TestClient) -> None:
+    client.post("/predict", files={"image": ("food.jpg", _jpeg(), "image/jpeg")})  # generate data
+    resp = client.get("/metrics")
+    assert resp.status_code == 200
+    assert "text/plain" in resp.headers["content-type"]
+    body = resp.text
+    assert "inference_predict_confidence" in body
+    assert 'inference_predict_requests_total{outcome="ok"}' in body
+
+
 def test_export_module_shape() -> None:
     from inference.export_onnx import Classifier
 

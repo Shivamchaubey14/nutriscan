@@ -1,0 +1,24 @@
+# Opt-in monitoring stack (Prometheus + Grafana). Layer it on the main stack:
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up
+# Grafana: http://localhost:3000 (anonymous admin) — the "NutriScan" dashboard
+# is auto-provisioned. Prometheus: http://localhost:9090.
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus

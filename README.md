@@ -87,6 +87,30 @@ blocked/passed pipeline run.
 
 <!-- TODO: screenshot of a blocked vs passed model-quality-gate run -->
 
+## Monitoring & drift (MLOps)
+
+Both services expose Prometheus metrics at `/metrics` (NFR-8): request rate, error rate and
+latency, plus — the ML signal — a **top-1 confidence histogram** on the inference service. An
+opt-in Grafana stack visualizes them:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up
+# Grafana http://localhost:3000 (anonymous) — "NutriScan" dashboard auto-provisioned
+```
+
+**Drift detection (ML-8)** — `ml/drift_report.py` compares a current window of predictions
+against a reference distribution using PSI on the class mix plus a mean-confidence drop check,
+and alerts (exit 1) when either crosses threshold. Simulate a festival-season dessert surge:
+
+```bash
+python ml/drift_report.py \
+  --reference ml/metrics/examples/drift_reference.json \
+  --current   ml/metrics/examples/drift_current_desserts.json
+# -> PSI 15.1 >= 0.25 + mean-confidence drop -0.16 -> DRIFT DETECTED (exit 1)
+```
+
+<!-- TODO: Grafana dashboard + drift-alert screenshots -->
+
 ## Why
 
 Single-image calorie estimation has irreducible error (hidden oil, sauces, density), and most
