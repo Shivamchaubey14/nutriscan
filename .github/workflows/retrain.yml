@@ -1,0 +1,37 @@
+name: retrain-pipeline
+
+# ML-9: the retraining loop runs monthly (or on demand after a drift alert).
+# The heavy stages (dataset build, GPU training, MLflow registry rollout) are
+# delegated to the Colab notebook / CD; this job runs the orchestrator so the
+# DAG — including the quality gate that blocks a regressing candidate — is
+# exercised and visible in the Actions tab.
+on:
+  schedule:
+    - cron: "0 3 1 * *" # 03:00 UTC on the 1st of each month
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: "Candidate metrics JSON to evaluate (blank = gate skipped)"
+        required: false
+        default: ""
+
+jobs:
+  retrain:
+    name: retrain-pipeline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run retraining pipeline (ingest -> gate -> register)
+        env:
+          CANDIDATE: ${{ github.event.inputs.candidate }}
+        run: |
+          if [ -n "$CANDIDATE" ]; then
+            python ml/retrain_pipeline.py --candidate "$CANDIDATE"
+          else
+            python ml/retrain_pipeline.py
+          fi
