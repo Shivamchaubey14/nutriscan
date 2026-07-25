@@ -1,0 +1,9 @@
+{
+  "model": "DEMO: deliberately worse candidate (proves the gate BLOCKS)",
+  "dataset_version": 1,
+  "seed": 42,
+  "test_top1": 0.7800,
+  "test_top5": 0.9100,
+  "val_top1_best": 0.7900,
+  "note": "Top-1 0.78 < production 0.86 and Top-5 0.91 < 0.92 floor -> blocked. Not auto-discovered (lives in examples/); gate it via workflow_dispatch candidate=ml/metrics/examples/regressed_v1.json."
+}
