@@ -1,0 +1,8 @@
+{
+  "window": "current week (simulated festival-season dessert surge)",
+  "mean_confidence": 0.71,
+  "classes": {
+    "gulab_jamun": 260, "jalebi": 220, "kulfi": 190, "kaju_katli": 180, "ladoo": 210,
+    "dal": 60, "rice": 55, "roti": 40, "samosa": 35, "idli": 30
+  }
+}

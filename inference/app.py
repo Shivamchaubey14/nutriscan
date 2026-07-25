@@ -8,15 +8,23 @@ exactly as the single-item classifier.
 """
 
 import io
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Response, UploadFile
 from PIL import Image
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel
 
 from inference.detector import Detector, load_detector
+from inference.metrics import (
+    PREDICT_CONFIDENCE,
+    PREDICT_LATENCY,
+    PREDICT_REGIONS,
+    PREDICT_REQUESTS,
+)
 from inference.model import Classifier, load_classifier
 from inference.preprocess import preprocess, preprocess_image
 
@@ -63,6 +71,11 @@ def health() -> dict[str, Any]:
     }
 
 
+@app.get("/metrics")
+def metrics() -> Response:
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 def _padded_crop(img: Image.Image, box: tuple[int, int, int, int]) -> Image.Image:
     x1, y1, x2, y2 = box
     pad_w, pad_h = (x2 - x1) * CROP_PAD, (y2 - y1) * CROP_PAD
@@ -107,13 +120,27 @@ async def predict(image: UploadFile = File(...), top_k: int = 3) -> PredictRespo
     classifier = _state.get("classifier")
     if classifier is None:  # pragma: no cover - startup guarantees this
         raise HTTPException(status_code=503, detail="model not loaded")
-    data = await image.read()
+    started = time.perf_counter()
     try:
-        batch = preprocess(data)
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail="invalid image") from exc
-    results = classifier.predict(batch, top_k=top_k)
-    regions = _detect_regions(classifier, _state.get("detector"), data, top_k)
+        data = await image.read()
+        try:
+            batch = preprocess(data)
+        except Exception as exc:
+            PREDICT_REQUESTS.labels(outcome="invalid_image").inc()
+            raise HTTPException(status_code=400, detail="invalid image") from exc
+        try:
+            results = classifier.predict(batch, top_k=top_k)
+            regions = _detect_regions(classifier, _state.get("detector"), data, top_k)
+        except Exception:
+            PREDICT_REQUESTS.labels(outcome="error").inc()
+            raise
+        PREDICT_REQUESTS.labels(outcome="ok").inc()
+        PREDICT_REGIONS.observe(len(regions))
+        if results:
+            PREDICT_CONFIDENCE.observe(results[0].confidence)
+    finally:
+        # Latency is recorded for every outcome, so slow failures still show up.
+        PREDICT_LATENCY.observe(time.perf_counter() - started)
     return PredictResponse(
         model_version=MODEL_VERSION,
         predictions=[PredictionOut(label=p.label, confidence=p.confidence) for p in results],

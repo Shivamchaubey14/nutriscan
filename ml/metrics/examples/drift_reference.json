@@ -1,0 +1,8 @@
+{
+  "window": "reference (rolling 4-week baseline)",
+  "mean_confidence": 0.87,
+  "classes": {
+    "dal": 320, "rice": 300, "roti": 280, "samosa": 190, "idli": 210,
+    "dosa": 180, "paneer_tikka": 150, "pizza": 160, "biryani": 240, "curd": 170
+  }
+}

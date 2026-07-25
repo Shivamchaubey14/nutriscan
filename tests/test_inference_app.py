@@ -100,6 +100,25 @@ def test_predict_rejects_bad_image(client: TestClient) -> None:
     assert resp.status_code == 400
 
 
+def _ok_count(metrics_text: str) -> float:
+    for line in metrics_text.splitlines():
+        if line.startswith('inference_predict_requests_total{outcome="ok"}'):
+            return float(line.rsplit(" ", 1)[1])
+    return 0.0
+
+
+def test_metrics_endpoint_counts_successful_predict(client: TestClient) -> None:
+    before = _ok_count(client.get("/metrics").text)
+    predict = client.post("/predict", files={"image": ("food.jpg", _jpeg(), "image/jpeg")})
+    assert predict.status_code == 200
+    resp = client.get("/metrics")
+    assert resp.status_code == 200
+    assert "text/plain" in resp.headers["content-type"]
+    assert "inference_predict_confidence_bucket" in resp.text
+    # the ok counter went up by exactly this request
+    assert _ok_count(resp.text) == before + 1
+
+
 def test_export_module_shape() -> None:
     from inference.export_onnx import Classifier
 
