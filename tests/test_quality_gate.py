@@ -50,6 +50,18 @@ def test_map50_regression_blocks() -> None:
     assert any("mAP@50 regressed" in f for f in gate.evaluate(candidate, prod, gate.MIN_TOP5))
 
 
+def test_detector_candidate_must_report_map50() -> None:
+    # Production is a detector (has mAP@50) but the candidate omits it -> blocked.
+    prod = {**PROD, "test_map50": 0.60}
+    failures = gate.evaluate({"test_top1": 0.9, "test_top5": 0.97}, prod, gate.MIN_TOP5)
+    assert any("requires test_map50" in f for f in failures)
+
+
+def test_classifier_candidate_skips_ml5() -> None:
+    # Production has no mAP@50 (classifier) -> ML-5 is not applied, candidate passes.
+    assert gate.evaluate({"test_top1": 0.88, "test_top5": 0.98}, PROD, gate.MIN_TOP5) == []
+
+
 def test_missing_scores_block() -> None:
     failures = gate.evaluate({}, PROD, gate.MIN_TOP5)
     assert any("no test_top1" in f for f in failures)

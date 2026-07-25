@@ -51,9 +51,15 @@ def evaluate(candidate: dict[str, Any], production: dict[str, Any], min_top5: fl
     elif top5 < min_top5:
         failures.append(f"ML-4 Top-5 below floor: {top5:.4f} < {min_top5:.2f}")
 
+    # ML-5 applies to *detector* promotions: only when production reports a
+    # mAP@50 (classifier candidates like baseline/effv2s/vits carry none and are
+    # gated on ML-4 alone). A detector candidate must then report one too.
     map50, prod_map50 = candidate.get("test_map50"), production.get("test_map50")
-    if map50 is not None and prod_map50 is not None and map50 < prod_map50 - MAP50_TOLERANCE:
-        failures.append(f"ML-5 mAP@50 regressed >1pt: {map50:.4f} < {prod_map50:.4f}")
+    if prod_map50 is not None:
+        if map50 is None:
+            failures.append("ML-5 requires test_map50 for detector promotion; candidate has none")
+        elif map50 < prod_map50 - MAP50_TOLERANCE:
+            failures.append(f"ML-5 mAP@50 regressed >1pt: {map50:.4f} < {prod_map50:.4f}")
 
     return failures
 

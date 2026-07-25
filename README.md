@@ -68,9 +68,10 @@ Deploying to a public staging host? See [docs/DEPLOY.md](docs/DEPLOY.md).
 
 A GitHub Actions job ([`.github/workflows/model-gate.yml`](.github/workflows/model-gate.yml))
 enforces the SRS promotion rules on the frozen test set — a candidate is blocked unless it
-**does not regress production Top-1** and clears the **Top-5 ≥ 92%** floor (ML-4), and the
-detector **mAP@50 doesn't drop > 1 pt** (ML-5). It compares the metrics each trainer writes,
-so it runs in CI with no GPU or dataset.
+**does not regress production Top-1** and clears the **Top-5 ≥ 92%** floor (ML-4). For detector
+candidates (those reporting `test_map50`), the detector **mAP@50 must not drop > 1 pt** (ML-5);
+classifier candidates carry no detector metric and are gated on ML-4 alone. It compares the
+metrics each trainer writes, so it runs in CI with no GPU or dataset.
 
 ```bash
 # gate every candidate in ml/metrics/ against production (baseline_v1.json)

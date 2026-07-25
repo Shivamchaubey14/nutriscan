@@ -28,10 +28,14 @@ jobs:
           python-version: "3.12"
 
       # The gate compares committed metrics — stdlib only, no model or dataset.
+      # Pass the dispatch input via env (never interpolated into the shell) so
+      # crafted input can't break out and run commands on the runner.
       - name: Model quality gate
+        env:
+          CANDIDATE: ${{ github.event.inputs.candidate }}
         run: |
-          if [ -n "${{ github.event.inputs.candidate }}" ]; then
-            python ml/quality_gate.py --candidate "${{ github.event.inputs.candidate }}"
+          if [ -n "$CANDIDATE" ]; then
+            python ml/quality_gate.py --candidate "$CANDIDATE"
           else
             python ml/quality_gate.py
           fi
