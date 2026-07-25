@@ -2,6 +2,7 @@ apiVersion: 1
 
 datasources:
   - name: Prometheus
+    uid: prometheus # dashboard panels reference this uid explicitly
     type: prometheus
     access: proxy
     url: http://prometheus:9090

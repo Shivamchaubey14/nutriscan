@@ -24,7 +24,7 @@ PREDICT_CONFIDENCE = Histogram(
     buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9, 0.95, 1.0),
 )
 PREDICT_REGIONS = Histogram(
-    "inference_predict_regions",
-    "Food regions detected per image",
+    "inference_predict_regions_returned",
+    "Multi-item food regions returned per image (single-item scans record 0)",
     buckets=(0, 1, 2, 3, 4),
 )

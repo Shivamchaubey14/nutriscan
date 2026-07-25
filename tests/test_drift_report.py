@@ -61,4 +61,17 @@ def test_dessert_surge_fixture_triggers_drift() -> None:
     ref = json.loads((ROOT / "ml/metrics/examples/drift_reference.json").read_text("utf-8"))
     cur = json.loads((ROOT / "ml/metrics/examples/drift_current_desserts.json").read_text("utf-8"))
     report = drift.evaluate(ref, cur)
-    assert report["alerts"]  # both PSI and confidence-drop should fire
+    # Both signals must fire on the simulated surge.
+    assert any("class-distribution drift" in a for a in report["alerts"])
+    assert any("mean-confidence drop" in a for a in report["alerts"])
+
+
+def test_empty_or_invalid_distribution_rejected() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="empty"):
+        drift.evaluate({"classes": {}}, {"classes": {"dal": 5}})
+    with pytest.raises(ValueError, match="zero total"):
+        drift.evaluate({"classes": {"dal": 0}}, {"classes": {"dal": 5}})
+    with pytest.raises(ValueError, match="non-negative"):
+        drift.evaluate({"classes": {"dal": -3}}, {"classes": {"dal": 5}})

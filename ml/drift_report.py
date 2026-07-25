@@ -25,8 +25,18 @@ CONFIDENCE_DROP = 0.07  # mean top-1 confidence falling this far = drift
 EPS = 1e-6
 
 
+def _validate(counts: dict[str, float], which: str) -> None:
+    if not counts:
+        raise ValueError(f"{which} distribution is empty")
+    for label, value in counts.items():
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{which} count for {label!r} is not a finite, non-negative number")
+    if sum(counts.values()) <= 0:
+        raise ValueError(f"{which} distribution has a zero total (no predictions)")
+
+
 def _proportions(counts: dict[str, float]) -> dict[str, float]:
-    total = sum(counts.values()) or 1.0
+    total = sum(counts.values())
     return {label: value / total for label, value in counts.items()}
 
 
@@ -34,6 +44,8 @@ def population_stability_index(
     reference: dict[str, float], current: dict[str, float]
 ) -> tuple[float, dict[str, float]]:
     """PSI plus each class's contribution (bigger = shifted more)."""
+    _validate(reference, "reference")
+    _validate(current, "current")
     ref, cur = _proportions(reference), _proportions(current)
     contributions: dict[str, float] = {}
     psi = 0.0
@@ -81,7 +93,11 @@ def main() -> int:
 
     reference = json.loads(args.reference.read_text(encoding="utf-8"))
     current = json.loads(args.current.read_text(encoding="utf-8"))
-    report = evaluate(reference, current, psi_threshold=args.psi_threshold)
+    try:
+        report = evaluate(reference, current, psi_threshold=args.psi_threshold)
+    except ValueError as exc:
+        print(f"::error::invalid drift input: {exc}")
+        return 2
     print(json.dumps(report, indent=2))
 
     if report["alerts"]:
