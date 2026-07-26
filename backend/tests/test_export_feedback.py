@@ -49,3 +49,18 @@ def test_export_ignores_unanswered_scans() -> None:
     call_command("export_feedback", stdout=out)
     report = json.loads(out.getvalue())
     assert report["total_feedback"] == 0
+
+
+@pytest.mark.django_db
+def test_export_skips_malformed_feedback() -> None:
+    user = User.objects.create_user(email="u@x.com", password="pw", data_consent=True)
+    _scan(user, "samosa", confirmed=False, corrected="")  # wrong, but no true label
+    _scan(user, "idli", confirmed=True, corrected="dosa")  # contradictory
+
+    out = StringIO()
+    call_command("export_feedback", stdout=out)
+    report = json.loads(out.getvalue())
+    assert report["total_feedback"] == 2
+    assert report["skipped"] == 2
+    assert report["confirmed"] == {}
+    assert report["corrections"] == []

@@ -43,8 +43,16 @@ def test_gate_blocks_worse_candidate() -> None:
     assert pipeline.gate(ROOT / "ml/metrics/examples/regressed_v1.json", PROD) is False
 
 
-def test_gate_skipped_without_candidate_passes() -> None:
-    assert pipeline.gate(None, PROD) is True
+def test_gate_returns_none_without_candidate() -> None:
+    assert pipeline.gate(None, PROD) is None
+
+
+def test_main_no_candidate_exits_zero_without_claiming_promotion(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["retrain_pipeline.py"])
+    assert pipeline.main() == 0
+    assert "no candidate to gate" in capsys.readouterr().out
 
 
 def test_main_blocks_regressed_candidate(monkeypatch: pytest.MonkeyPatch) -> None:

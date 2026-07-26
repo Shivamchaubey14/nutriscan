@@ -31,29 +31,41 @@ class Command(BaseCommand):
     help = "Export consent-gated feedback corrections as candidate training data."
 
     def add_arguments(self, parser: CommandParser) -> None:
+        """Register the optional --out path (stdout when omitted)."""
         parser.add_argument("--out", type=Path, default=None)
 
     def handle(self, *args: Any, **options: Any) -> None:
+        """Aggregate consented feedback into the JSON manifest, skipping malformed rows."""
         consented = User.objects.filter(data_consent=True)
         scans = Scan.objects.filter(user__in=consented, confirmed__isnull=False)
 
         confirmed: Counter[str] = Counter()
         corrections: Counter[tuple[str, str]] = Counter()
+        total = 0
+        skipped = 0  # "wrong but no label given", or contradictory confirmed+corrected rows
         for scan in scans.iterator():
-            if scan.confirmed and not scan.corrected_label:
-                confirmed[scan.label] += 1
+            total += 1
+            if scan.confirmed:
+                # A confirmed-correct scan must not also carry a correction.
+                if scan.corrected_label:
+                    skipped += 1
+                else:
+                    confirmed[scan.label] += 1
             elif scan.corrected_label:
                 corrections[(scan.label, scan.corrected_label)] += 1
+            else:
+                skipped += 1  # marked wrong without a true label -> not usable for training
 
         report: dict[str, Any] = {
             "generated_at": timezone.now().isoformat(),
             "consented_users": consented.count(),
-            "total_feedback": scans.count(),
+            "total_feedback": total,
             "confirmed": dict(confirmed),
             "corrections": [
                 {"from": frm, "to": to, "count": n} for (frm, to), n in corrections.most_common()
             ],
             "correction_total": sum(corrections.values()),
+            "skipped": skipped,
         }
 
         payload = json.dumps(report, indent=2)

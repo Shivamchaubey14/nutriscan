@@ -32,10 +32,12 @@ PRODUCTION = ML_DIR / "metrics" / "baseline_v1.json"
 
 
 def _step(n: int, title: str) -> None:
+    """Print a stage banner."""
     print(f"\n=== stage {n}: {title} ===")
 
 
 def ingest(corrections_path: Path | None) -> int:
+    """Stage 1: read the feedback manifest and return the correction count (0 if absent)."""
     _step(1, "ingest feedback corrections (FR-16)")
     if corrections_path and corrections_path.exists():
         data = json.loads(corrections_path.read_text(encoding="utf-8"))
@@ -47,15 +49,17 @@ def ingest(corrections_path: Path | None) -> int:
 
 
 def delegated(n: int, title: str, how: str) -> None:
+    """Announce a stage this orchestrator can't run here and print what must run it."""
     _step(n, title)
     print(f"  [delegated] {how}")
 
 
-def gate(candidate: Path | None, production: Path) -> bool:
+def gate(candidate: Path | None, production: Path) -> bool | None:
+    """True = promotable, False = blocked, None = no candidate evaluated."""
     _step(4, "quality gate (ML-4/ML-5) - the promotion barrier")
     if candidate is None:
-        print("  no candidate metrics yet (train first) - gate skipped, nothing to promote")
-        return True
+        print("  no candidate metrics this run (train first) - nothing to gate or promote")
+        return None
     prod = quality_gate._load(production)
     failures = quality_gate.evaluate(quality_gate._load(candidate), prod, quality_gate.MIN_TOP5)
     if failures:
@@ -67,6 +71,7 @@ def gate(candidate: Path | None, production: Path) -> bool:
 
 
 def main() -> int:
+    """Run the pipeline stages; exit non-zero only when the gate blocks a candidate."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--corrections", type=Path, default=None)
     parser.add_argument("--candidate", type=Path, default=None)
@@ -93,11 +98,14 @@ def main() -> int:
         "on PASS: register the candidate in MLflow and roll out 10% -> 100% via CD.",
     )
 
-    print(
-        f"\nsummary: {n_corrections} corrections ingested; "
-        f"candidate {'PROMOTABLE' if promotable else 'BLOCKED'}."
-    )
-    return 0 if promotable else 1
+    if promotable is None:
+        verdict = "no candidate to gate this run"
+    elif promotable:
+        verdict = "candidate PROMOTABLE"
+    else:
+        verdict = "candidate BLOCKED"
+    print(f"\nsummary: {n_corrections} corrections ingested; {verdict}.")
+    return 1 if promotable is False else 0
 
 
 if __name__ == "__main__":
