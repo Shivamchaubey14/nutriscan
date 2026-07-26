@@ -45,6 +45,18 @@ def test_feedback_confirm_and_correct() -> None:
 
 
 @pytest.mark.django_db
+def test_feedback_rejects_contradictory_confirm_and_correct() -> None:
+    user = _user()
+    scan = _scan(user)
+    resp = _client(user).post(
+        f"/api/v1/scan/{scan.id}/feedback/",
+        {"confirmed": True, "corrected_label": "kachori"},
+        format="json",
+    )
+    assert resp.status_code == 400
+
+
+@pytest.mark.django_db
 def test_feedback_on_other_users_scan_is_404() -> None:
     owner = _user("owner@example.com")
     scan = _scan(owner)
