@@ -7,7 +7,10 @@ the more scalable option.
 > The trained ONNX model (`inference/models/classifier_v1.onnx`, ~77 MB) is
 > git-ignored. Produce it once with `uv run python inference/export_onnx.py` and
 > copy it to wherever the inference service runs (bind mount on a VM, baked into
-> the image for Cloud Run).
+> the image for Cloud Run). Copy its sidecars — `classes.json` and
+> `preprocess.json` — with it: the sidecar carries the input size and
+> normalization the model was exported for, and a fine-tuned ViT-S served with
+> the default EffV2-S transform loses accuracy without raising an error.
 
 ## Option A — single VM (recommended for staging)
 
