@@ -41,10 +41,27 @@ The ONNX weights are git-ignored (~77 MB). Regenerate them from the baseline
 checkpoint (`ml/models/baseline_v1.pt`):
 
 ```bash
-uv run python inference/export_onnx.py    # -> inference/models/classifier_v1.onnx (+ classes.json)
+uv run python inference/export_onnx.py    # -> inference/models/classifier_v1.onnx (+ classes.json, preprocess.json)
 uv run python inference/quantize.py       # -> classifier_v1.int8.onnx (INT8)
 uv run python inference/benchmark.py      # -> inference/benchmark.json
 ```
+
+The exporter also takes a fine-tuned checkpoint from the GPU bake-off
+(`ml/train_finetune.py`), reassembling the full timm backbone instead of the
+frozen-backbone-plus-head baseline:
+
+```bash
+uv run python inference/export_onnx.py --checkpoint ml/models/vits_v1.pt
+```
+
+**Preprocessing travels with the model.** The two candidate backbones disagree —
+EfficientNetV2-S wants 384 px + ImageNet mean/std, ViT-S wants 224 px + 0.5/0.5 —
+and feeding a model the wrong transform quietly costs accuracy instead of
+erroring. So the exporter reads the transform off the model's own config and
+writes it to `models/preprocess.json`, which `inference/preprocess.py` loads at
+import (override with `INFERENCE_PREPROCESS_PATH`). **Deploy that file alongside
+the `.onnx`.** Without it the service falls back to the EffV2-S defaults, which
+is correct for the Day-8 baseline export that predates the sidecar.
 
 ## Latency & the fp32 vs INT8 decision
 
