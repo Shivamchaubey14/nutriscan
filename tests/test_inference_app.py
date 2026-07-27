@@ -120,9 +120,9 @@ def test_metrics_endpoint_counts_successful_predict(client: TestClient) -> None:
 
 
 def test_export_module_shape() -> None:
-    from inference.export_onnx import Classifier
+    from inference.export_onnx import BaselineClassifier
 
-    model = Classifier(num_classes=5).eval()
+    model = BaselineClassifier(num_classes=5).eval()
     with torch.no_grad():
         out = model(torch.randn(1, 3, 384, 384))
     assert out.shape == (1, 5)
